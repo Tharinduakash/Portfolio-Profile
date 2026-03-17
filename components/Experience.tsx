@@ -375,7 +375,7 @@ export function Experience() {
     return () => obs.disconnect();
   }, []);
 
-  const totalYears = 3;
+  const totalYears = 1;
 
   return (
     <section
@@ -529,9 +529,9 @@ export function Experience() {
         >
           {[
             { value: `${totalYears}+`, label: 'Years Experience' },
-            { value: '20+',  label: 'Projects Delivered' },
+            { value: '10+',  label: 'Projects Delivered' },
             { value: '100%', label: 'On-time Delivery' },
-            { value: '3',    label: 'Roles Held' },
+            { value: '1',    label: 'Roles Held' },
           ].map((stat, i) => (
             <motion.div
               key={stat.label}
