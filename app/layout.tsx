@@ -1,54 +1,56 @@
-import type { Metadata } from 'next'
-import { Geist, Geist_Mono } from 'next/font/google'
-import { Analytics } from '@vercel/analytics/next'
-import './globals.css'
+import type { Metadata, Viewport } from 'next';
+import { DM_Sans, Syne } from 'next/font/google';
+import { Analytics } from '@vercel/analytics/next';
+import { ThemeProvider } from '@/components/theme-provider';
+import { MotionProvider } from '@/components/motion';
+import { profile } from '@/data/portfolio';
+import './globals.css';
 
-const _geist = Geist({ subsets: ["latin"] });
-const _geistMono = Geist_Mono({ subsets: ["latin"] });
+const body = DM_Sans({ subsets: ['latin'], variable: '--font-body', display: 'swap' });
+const display = Syne({ subsets: ['latin'], weight: ['600', '700', '800'], variable: '--font-syne', display: 'swap' });
 
 export const metadata: Metadata = {
-  title: 'AI Engineer & Full-Stack Developer | Portfolio',
-  description: 'Portfolio showcasing AI, machine learning, data science, and web development projects. Build intelligent solutions with modern technology.',
-  keywords: ['AI', 'Machine Learning', 'Data Science', 'Web Development', 'React', 'Next.js', 'Python'],
-  generator: 'v0.app',
+  title: `${profile.name} | Software Engineer & Data Scientist`,
+  description:
+    'Portfolio of Tharindu Perera — Computer Science (Data Science) undergraduate at the University of Kelaniya building full-stack web applications, machine learning and time-series forecasting systems.',
+  keywords: [
+    'Tharindu Perera',
+    'Software Engineer',
+    'Data Science',
+    'Machine Learning',
+    'Next.js',
+    'React',
+    'Python',
+    'Sri Lanka',
+  ],
+  authors: [{ name: profile.name }],
   openGraph: {
-    title: 'AI Engineer & Full-Stack Developer',
-    description: 'Showcasing my latest projects in AI, ML, data science, and web development',
+    title: `${profile.name} | Software Engineer & Data Scientist`,
+    description: 'Full-stack web development, machine learning and predictive analytics projects.',
     type: 'website',
   },
-  icons: {
-    icon: [
-      {
-        url: '/icon-light-32x32.png',
-        media: '(prefers-color-scheme: light)',
-      },
-      {
-        url: '/icon-dark-32x32.png',
-        media: '(prefers-color-scheme: dark)',
-      },
-      {
-        url: '/icon.svg',
-        type: 'image/svg+xml',
-      },
-    ],
-    apple: '/apple-icon.png',
-  },
-}
+};
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode
-}>) {
+export const viewport: Viewport = {
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#f7f7f9' },
+    { media: '(prefers-color-scheme: dark)', color: '#07080b' },
+  ],
+};
+
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className="dark">
-      <head>
-        <meta name="theme-color" content="#0a0e27" media="(prefers-color-scheme: dark)" />
-      </head>
-      <body className="font-sans antialiased bg-background text-foreground">
-        {children}
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`${body.variable} ${display.variable}`}
+    >
+      <body className="font-sans antialiased">
+        <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false} disableTransitionOnChange={false}>
+          <MotionProvider>{children}</MotionProvider>
+        </ThemeProvider>
         <Analytics />
       </body>
     </html>
-  )
+  );
 }

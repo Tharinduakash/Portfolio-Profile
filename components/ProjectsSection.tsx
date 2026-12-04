@@ -1,639 +1,354 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import Image from 'next/image';
+import { useMemo, useState } from 'react';
+import { AnimatePresence, motion, useMotionValue, useSpring, useTransform } from 'framer-motion';
+import {
+  ArrowUpRight,
+  BookOpen,
+  Compass,
+  Database,
+  Github,
+  Hotel,
+  Pill,
+  Plane,
+  TreePalm,
+  TrendingUp,
+  type LucideIcon,
+} from 'lucide-react';
+import { otherProjects, projects, socials, type Project, type ProjectCategory } from '@/data/portfolio';
+import { EASE, Reveal, SectionHeader } from '@/components/motion';
+import { cn } from '@/lib/utils';
 
-/* ─── DATA ─────────────────────────────────────────────────────────────────── */
-const projects = [
-  {
-    id: 1,
-    title: 'Travel Buddies Adventure Website',
-    desc: 'Official website for Travel Buddies Adventure.LK featuring Travel Gears, tour packages, travel blogs, booking inquiries, and location showcases promoting Sri Lankan tourism.',
-    category: 'web',
-    tags: ['Next.js', 'React', 'TailwindCSS', 'ShadCN UI', 'Neon'],
-    demo: 'https://travelbuddiesadventure.lk',
-    repo: 'https://github.com/Tharinduakash',
-    featured: true,
-    status: 'Live',
-  },
-
-  {
-    id: 2,
-    title: 'Travel Lunatics Agency Platform',
-    desc: 'Modern travel agency website with tour listings, travel gallery, booking forms, and SEO optimization designed to attract international travelers.',
-    category: 'web',
-    tags: ['Next.js', 'React', 'TailwindCSS' , 'ShadCN UI', 'Neon'],
-    demo: '#',
-    repo: 'https://github.com/Tharinduakash/Travel-Lunatics-Web-Application',
-    featured: true,
-    status: 'Live',
-  },
-
-  {
-    id: 3,
-    title: 'Smart NFC Business Card Platform',
-    desc: 'Web application that allows professionals to create digital business cards using NFC and QR codes. Includes profile management, sharing links, and analytics tracking.',
-    category: 'web',
-    tags: ['React', 'Node.js', 'MongoDB', 'QR Code', 'NFC'],
-    demo: '#',
-    repo: 'https://github.com/Tharinduakash/SMART-CARD-GENERATOR',
-    featured: true,
-    status: 'Live',
-  },
-
-  {
-    id: 4,
-    title: 'Hybrid AI Stock Market Prediction',
-    desc: 'Final-year research project building a hybrid AI framework combining machine learning models with large language models to predict global stock market trends.',
-    category: 'research',
-    tags: ['Python', 'ARIMA', 'XGBoost', 'LLM', 'Time Series', 'Streamlit', 'transformer', 'NLP'],
-    demo: '#',
-    repo: 'https://github.com/Tharinduakash/Final-Year-Research-Project',
-    featured: true,
-    status: 'Research',
-  },
-
-  {
-    id: 5,
-    title: 'Medical Drug Sales Prediction | IEEE Research',
-    desc: 'Research project accepted for the International Research Conference (SCSE) 2025 and published by IEEE. Developed a medical drug sales prediction system for specific regions in Sri Lanka using Python and time-series forecasting models (ARIMA, SARIMAX). Built and deployed a public web application to visualize predictions and insights.',
-    category: 'Ai',
-    tags: ['Python', 'ARIMA', 'Time Series', 'Machine Learning', 'FlaskAPI'],
-    demo: '#',
-    repo: 'https://github.com/Tharinduakash/Pharamsectual_sales_prediction',
-    featured: true,
-    status: 'Published',
-  },
-    {
-      id: 6,
-      title: 'Data Warehouse & Power BI Analytics Project',
-      desc: 'Developed a predictive analytics solution using Snowflake for scalable data warehousing and machine learning-based sales forecasting. Built automated data pipelines for data processing and model training, with results visualized through an interactive Power BI dashboard to provide actionable insights from historical and predicted sales trends.',
-      category: 'Data',
-      tags: ['Snowflake', 'Power BI', 'Data Warehouse', 'Machine Learning', 'Data Mining'],
-      demo: '#',
-      repo: 'https://github.com/Tharinduakash/Snowflake-warehouse-Predictions',
-      featured: false,
-      status: 'Completed',
-    }
-];
-
-const categories = [
-  { id: 'all',      label: 'All',      count: projects.length },
-  { id: 'Ai',       label: 'AI & ML',  count: projects.filter(p => p.category === 'Ai').length },
-  { id: 'Web',      label: 'Web Dev',  count: projects.filter(p => p.category === 'web').length },
-  { id: 'Data',     label: 'Data',     count: projects.filter(p => p.category === 'Data').length },
-  { id: 'research', label: 'Research', count: projects.filter(p => p.category === 'research').length },
-];
-
-const statusColors: Record<string, string> = {
-  Live:      '#22c55e',
-  Beta:      '#ff9f43',
-  Published: '#60a5fa',
+const glyphs: Record<Project['glyph'], LucideIcon> = {
+  hotel: Hotel,
+  villa: TreePalm,
+  book: BookOpen,
+  compass: Compass,
+  chart: TrendingUp,
+  pill: Pill,
+  database: Database,
+  plane: Plane,
 };
 
-const tagColors = [
-  'rgba(255,107,0,.12)',
-  'rgba(99,102,241,.12)',
-  'rgba(20,184,166,.12)',
-  'rgba(236,72,153,.12)',
-];
+const statusStyle: Record<Project['status'], string> = {
+  Live: 'text-success border-success/30 bg-success/10',
+  Research: 'text-primary border-primary/30 bg-primary/10',
+  Published: 'text-accent border-accent/30 bg-accent/10',
+  Completed: 'text-muted-foreground border-border bg-surface-2',
+  'In progress': 'text-amber-500 border-amber-500/30 bg-amber-500/10',
+};
 
-/* ─── HELPERS ───────────────────────────────────────────────────────────────── */
-function useInView(threshold = 0.1) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [inView, setInView] = useState(false);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const obs = new IntersectionObserver(([e]) => { if (e.isIntersecting) setInView(true); }, { threshold });
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, [threshold]);
-  return { ref, inView };
-}
+const filters: ('All' | ProjectCategory)[] = ['All', 'Web', 'AI & Research', 'Data'];
 
-/* ─── PROJECT CARD ──────────────────────────────────────────────────────────── */
-function ProjectCard({ project, index }: { project: typeof projects[0]; index: number }) {
-  const [hovered, setHovered] = useState(false);
+/* ─── Generated cover art (no stock images needed) ─────────────────────── */
+function Cover({ project, large, image }: { project: Project; large?: boolean; image?: string }) {
+  const Icon = glyphs[project.glyph];
+  const [a, b] = project.palette;
+
+  if (image) {
+    return (
+      <div
+        className={cn(
+          'relative overflow-hidden rounded-2xl border border-border bg-surface-2',
+          large ? 'aspect-[16/10] lg:aspect-auto lg:h-full lg:min-h-[340px]' : 'aspect-[16/9]',
+        )}
+      >
+        <Image
+          src={image}
+          alt={`${project.title} screenshot`}
+          fill
+          sizes={large ? '(min-width: 1024px) 640px, 100vw' : '(min-width: 768px) 560px, 100vw'}
+          className="object-cover object-top transition-transform duration-[1.2s] ease-out group-hover:scale-[1.04]"
+        />
+        {/* soft shade so the label stays readable on any screenshot */}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
+        <div
+          aria-hidden
+          className="absolute inset-0 opacity-0 mix-blend-overlay transition-opacity duration-700 group-hover:opacity-100"
+          style={{ background: `linear-gradient(140deg, ${a}66, transparent 50%, ${b}66)` }}
+        />
+        <span className="absolute bottom-4 left-5 font-mono text-[10px] font-semibold uppercase tracking-[0.25em] text-white/85">
+          {project.kicker}
+        </span>
+      </div>
+    );
+  }
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 28 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -16, scale: 0.96 }}
-      transition={{ duration: 0.45, delay: index * 0.07, ease: [0.22, 1, 0.36, 1] }}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
+    <div
+      className={cn(
+        'relative overflow-hidden rounded-2xl border border-border',
+        large ? 'aspect-[16/10] lg:aspect-auto lg:h-full lg:min-h-[340px]' : 'aspect-[16/9]',
+      )}
       style={{
-        background: hovered ? 'var(--pj-card-hover)' : 'var(--pj-card)',
-        border: `1px solid ${hovered ? 'var(--pj-border-active)' : 'var(--pj-border)'}`,
-        borderRadius: 20,
-        padding: '28px 26px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 0,
-        transition: 'all .25s ease',
-        transform: hovered ? 'translateY(-6px)' : 'translateY(0)',
-        boxShadow: hovered ? '0 16px 48px rgba(255,107,0,.12)' : '0 2px 12px rgba(0,0,0,.06)',
-        position: 'relative',
-        overflow: 'hidden',
-        cursor: 'default',
+        background: `radial-gradient(120% 120% at 0% 0%, ${a}55 0%, transparent 55%), radial-gradient(120% 120% at 100% 100%, ${b}55 0%, transparent 55%), var(--surface-2)`,
       }}
     >
-      {/* corner glow on hover */}
-      <div style={{
-        position: 'absolute', top: -40, right: -40,
-        width: 140, height: 140, borderRadius: '50%',
-        background: 'radial-gradient(circle, rgba(255,107,0,.12) 0%, transparent 70%)',
-        opacity: hovered ? 1 : 0,
-        transition: 'opacity .3s',
-        pointerEvents: 'none',
-      }} />
-
-      {/* top row */}
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 18 }}>
-        <div style={{
-          width: 46, height: 46, borderRadius: 13,
-          background: hovered ? 'rgba(255,107,0,.16)' : 'rgba(255,107,0,.1)',
-          border: '1px solid rgba(255,107,0,.2)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          color: '#ff7a20',
-          transition: 'background .25s',
-          flexShrink: 0,
-        }}>
-       
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          {project.featured && (
-            <span style={{
-              padding: '3px 10px', borderRadius: 999,
-              background: 'rgba(255,107,0,.1)',
-              border: '1px solid rgba(255,107,0,.3)',
-              fontFamily: "'DM Sans', sans-serif",
-              fontSize: '.65rem', fontWeight: 700,
-              color: '#ff9f43',
-              letterSpacing: '.05em', textTransform: 'uppercase',
-            }}>
-              Featured
-            </span>
-          )}
-          <span style={{
-            display: 'flex', alignItems: 'center', gap: 5,
-            padding: '3px 10px', borderRadius: 999,
-            background: `${statusColors[project.status]}18`,
-            border: `1px solid ${statusColors[project.status]}40`,
-            fontFamily: "'DM Sans', sans-serif",
-            fontSize: '.65rem', fontWeight: 700,
-            color: statusColors[project.status],
-            letterSpacing: '.05em', textTransform: 'uppercase',
-          }}>
-            <span style={{
-              width: 5, height: 5, borderRadius: '50%',
-              background: statusColors[project.status],
-              animation: project.status === 'Live' ? 'pj-pulse 2s ease-in-out infinite' : 'none',
-            }} />
-            {project.status}
-          </span>
-        </div>
+      <div aria-hidden className="bg-grid absolute inset-0 opacity-70" />
+      {/* orbiting rings */}
+      <div
+        aria-hidden
+        className="absolute left-1/2 top-1/2 size-[70%] -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/10 transition-transform duration-[1.2s] ease-out group-hover:scale-110"
+      />
+      <div
+        aria-hidden
+        className="absolute left-1/2 top-1/2 size-[42%] -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/10 transition-transform duration-[1.2s] ease-out group-hover:scale-125"
+      />
+      <div className="absolute inset-0 grid place-items-center">
+        <span
+          className="grid size-20 place-items-center rounded-3xl border border-white/15 text-white shadow-2xl backdrop-blur-md transition-transform duration-700 ease-out group-hover:-translate-y-1 group-hover:rotate-[-6deg] group-hover:scale-110"
+          style={{ background: `linear-gradient(140deg, ${a}, ${b})`, boxShadow: `0 20px 60px -15px ${a}` }}
+        >
+          <Icon className="size-9" strokeWidth={1.6} />
+        </span>
       </div>
+      <span className="absolute bottom-4 left-5 font-mono text-[10px] uppercase tracking-[0.25em] text-foreground/60">
+        {project.kicker}
+      </span>
+    </div>
+  );
+}
 
-      {/* title */}
-      <div style={{
-        fontFamily: "'Syne', sans-serif",
-        fontWeight: 700, fontSize: '1.05rem',
-        color: 'var(--pj-heading)',
-        marginBottom: 10,
-        transition: 'color .3s',
-      }}>
-        {project.title}
-      </div>
-
-      {/* desc */}
-      <div style={{
-        fontFamily: "'DM Sans', sans-serif",
-        fontSize: '.82rem',
-        color: 'var(--pj-body)',
-        lineHeight: 1.7,
-        marginBottom: 20,
-        flex: 1,
-        transition: 'color .3s',
-      }}>
-        {project.desc}
-      </div>
-
-      {/* tags */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 22 }}>
-        {project.tags.map((tag, i) => (
-          <span key={tag} style={{
-            padding: '4px 10px', borderRadius: 999,
-            background: tagColors[i % tagColors.length],
-            border: '1px solid var(--pj-border)',
-            fontFamily: "'DM Sans', sans-serif",
-            fontSize: '.72rem', fontWeight: 600,
-            color: 'var(--pj-body)',
-          }}>
-            {tag}
-          </span>
-        ))}
-      </div>
-
-      {/* action links */}
-      <div style={{
-        display: 'flex', gap: 10,
-        borderTop: '1px solid var(--pj-border)',
-        paddingTop: 18,
-      }}>
+function ProjectLinks({ project }: { project: Project }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {project.demo && (
         <a
           href={project.demo}
-          style={{
-            flex: 1,
-            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-            padding: '9px 16px', borderRadius: 999,
-            background: 'linear-gradient(135deg,#ff6b00,#ff9f43)',
-            color: '#fff',
-            fontFamily: "'DM Sans', sans-serif",
-            fontWeight: 600, fontSize: '.78rem',
-            textDecoration: 'none',
-            transition: 'opacity .2s, transform .2s',
-          }}
-          onMouseEnter={e => (e.currentTarget.style.opacity = '.88')}
-          onMouseLeave={e => (e.currentTarget.style.opacity = '1')}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="group/link inline-flex items-center gap-1.5 rounded-full bg-foreground px-4 py-2 text-xs font-medium text-background transition-transform duration-300 hover:-translate-y-0.5"
         >
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>
-          </svg>
-          Live Demo
+          Visit site
+          <ArrowUpRight className="size-3.5 transition-transform duration-300 group-hover/link:-translate-y-0.5 group-hover/link:translate-x-0.5" />
         </a>
+      )}
+      {project.repo && (
         <a
           href={project.repo}
           target="_blank"
           rel="noopener noreferrer"
-          style={{
-            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-            padding: '9px 16px', borderRadius: 999,
-            border: '1px solid var(--pj-border-active)',
-            color: 'var(--pj-accent)',
-            fontFamily: "'DM Sans', sans-serif",
-            fontWeight: 600, fontSize: '.78rem',
-            textDecoration: 'none',
-            background: 'transparent',
-            transition: 'background .2s',
-          }}
-          onMouseEnter={e => (e.currentTarget.style.background = 'rgba(255,107,0,.08)')}
-          onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
+          className="inline-flex items-center gap-1.5 rounded-full border border-border-strong px-4 py-2 text-xs font-medium transition-colors duration-300 hover:bg-surface-2"
         >
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/>
-          </svg>
-          Code
+          <Github className="size-3.5" />
+          Source
         </a>
-      </div>
-    </motion.div>
+      )}
+    </div>
   );
 }
 
-/* ─── MAIN COMPONENT ─────────────────────────────────────────────────────────── */
-export function ProjectsSection() {
-  const [activeCategory, setActiveCategory] = useState('all');
-  const [showFeatured, setShowFeatured] = useState(false);
-  const [isDark, setIsDark] = useState(true);
-  const { ref, inView } = useInView();
+/* ─── Card with 3D tilt + cursor spotlight ─────────────────────────────── */
+function ProjectCard({ project, large, image }: { project: Project; large?: boolean; image?: string }) {
+  const px = useMotionValue(0.5);
+  const py = useMotionValue(0.5);
+  const rx = useSpring(useTransform(py, [0, 1], [5, -5]), { stiffness: 150, damping: 18 });
+  const ry = useSpring(useTransform(px, [0, 1], [-5, 5]), { stiffness: 150, damping: 18 });
 
-  useEffect(() => {
-    const check = () => setIsDark(document.documentElement.classList.contains('dark'));
-    check();
-    const obs = new MutationObserver(check);
-    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-    return () => obs.disconnect();
-  }, []);
-
-  const filtered = projects
-    .filter(p => activeCategory === 'all' || p.category === activeCategory)
-    .filter(p => !showFeatured || p.featured);
+  const onMove = (e: React.MouseEvent<HTMLElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width;
+    const y = (e.clientY - r.top) / r.height;
+    px.set(x);
+    py.set(y);
+    e.currentTarget.style.setProperty('--mx', `${x * 100}%`);
+    e.currentTarget.style.setProperty('--my', `${y * 100}%`);
+  };
+  const onLeave = () => {
+    px.set(0.5);
+    py.set(0.5);
+  };
 
   return (
-    <section
-      id="projects"
-      ref={ref}
-      style={{
-        background: isDark ? '#0a0a0e' : '#fdf6ee',
-        padding: '110px 64px 100px',
-        position: 'relative',
-        overflow: 'hidden',
-        transition: 'background 0.3s ease',
-      }}
+    <motion.article
+      layout
+      initial={{ opacity: 0, y: 40, scale: 0.97 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={{ opacity: 0, y: -20, scale: 0.96 }}
+      transition={{ duration: 0.6, ease: EASE }}
+      onMouseMove={onMove}
+      onMouseLeave={onLeave}
+      style={{ rotateX: rx, rotateY: ry, transformPerspective: 1200 }}
+      className={cn(
+        'spotlight group relative rounded-3xl border border-border bg-surface p-3 transition-colors duration-500 hover:border-border-strong',
+        large && 'md:col-span-2',
+      )}
     >
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@400;500;600&display=swap');
+      <div className={cn('grid gap-6', large && 'lg:grid-cols-[1.15fr_1fr] lg:gap-8')}>
+        <Cover project={project} large={large} image={image} />
 
-        html:not(.light) {
-          --pj-card:         rgba(255,255,255,.03);
-          --pj-card-hover:   rgba(255,107,0,.05);
-          --pj-border:       rgba(255,107,0,.14);
-          --pj-border-active:rgba(255,107,0,.45);
-          --pj-heading:      #ffffff;
-          --pj-body:         rgba(255,255,255,.58);
-          --pj-muted:        rgba(255,255,255,.35);
-          --pj-accent:       #ff9f43;
-          --pj-tag-bg:       rgba(255,107,0,.08);
-          --pj-tag-color:    #ff9f43;
-          --pj-grid:         rgba(255,107,0,.04);
-          --pj-tab-text:     rgba(255,255,255,.45);
-          --pj-tab-active:   #ff9f43;
-          --pj-tab-active-bg:rgba(255,107,0,.12);
-        }
-        html.light {
-          --pj-card:         rgba(255,255,255,.85);
-          --pj-card-hover:   rgba(255,255,255,1);
-          --pj-border:       rgba(180,70,0,.16);
-          --pj-border-active:rgba(200,80,0,.45);
-          --pj-heading:      #1a0a00;
-          --pj-body:         #4a2e12;
-          --pj-muted:        rgba(100,40,0,.5);
-          --pj-accent:       #cc5500;
-          --pj-tag-bg:       rgba(180,70,0,.08);
-          --pj-tag-color:    #b84400;
-          --pj-grid:         rgba(160,70,0,.07);
-          --pj-tab-text:     rgba(80,30,0,.45);
-          --pj-tab-active:   #cc5500;
-          --pj-tab-active-bg:rgba(180,70,0,.1);
-        }
-
-        @keyframes pj-pulse {
-          0%,100% { opacity:1; transform:scale(1); }
-          50%      { opacity:.4; transform:scale(.6); }
-        }
-
-        .pj-grid-bg {
-          position: absolute; inset: 0; z-index: 0;
-          background-size: 48px 48px;
-          background-image:
-            linear-gradient(var(--pj-grid) 1px, transparent 1px),
-            linear-gradient(90deg, var(--pj-grid) 1px, transparent 1px);
-          mask-image: radial-gradient(ellipse 80% 70% at 50% 50%, black 30%, transparent 100%);
-          pointer-events: none;
-        }
-
-        .pj-filter-btn {
-          display: flex; align-items: center; gap: 6px;
-          padding: 8px 18px; border-radius: 999px;
-          font-family: 'DM Sans', sans-serif;
-          font-size: .8rem; font-weight: 600;
-          border: 1px solid transparent;
-          cursor: pointer; white-space: nowrap;
-          transition: all .22s ease;
-          color: var(--pj-tab-text);
-          background: transparent;
-        }
-        .pj-filter-btn:hover {
-          color: var(--pj-tab-active);
-          background: var(--pj-tab-active-bg);
-          border-color: var(--pj-border);
-        }
-        .pj-filter-btn.active {
-          color: var(--pj-tab-active);
-          background: var(--pj-tab-active-bg);
-          border-color: var(--pj-border-active);
-          box-shadow: 0 0 16px rgba(255,107,0,.15);
-        }
-
-        .pj-toggle {
-          display: flex; align-items: center; gap: 8px;
-          padding: 8px 16px; border-radius: 999px;
-          font-family: 'DM Sans', sans-serif;
-          font-size: .8rem; font-weight: 600;
-          border: 1px solid var(--pj-border);
-          cursor: pointer;
-          transition: all .22s ease;
-          color: var(--pj-tab-text);
-          background: transparent;
-        }
-        .pj-toggle.on {
-          color: var(--pj-tab-active);
-          background: var(--pj-tab-active-bg);
-          border-color: var(--pj-border-active);
-        }
-
-        .pj-empty {
-          grid-column: 1/-1;
-          display: flex; flex-direction: column; align-items: center;
-          gap: 12px; padding: 60px 20px;
-          color: var(--pj-muted);
-          font-family: 'DM Sans', sans-serif;
-        }
-
-        @media (max-width: 900px) {
-          #projects { padding: 90px 32px 80px !important; }
-        }
-        @media (max-width: 600px) {
-          #projects { padding: 80px 20px 70px !important; }
-          .pj-filter-row { gap: 6px !important; }
-          .pj-filter-btn { padding: 7px 12px !important; font-size: .74rem !important; }
-        }
-      `}</style>
-
-      <div className="pj-grid-bg" />
-
-      {/* ambient glow */}
-      <div style={{
-        position: 'absolute', bottom: -80, left: '50%', transform: 'translateX(-50%)',
-        width: 600, height: 400, borderRadius: '50%',
-        background: isDark
-          ? 'radial-gradient(circle, rgba(255,107,0,.05) 0%, transparent 70%)'
-          : 'radial-gradient(circle, rgba(200,90,0,.07) 0%, transparent 70%)',
-        filter: 'blur(60px)', pointerEvents: 'none', zIndex: 0,
-      }} />
-
-      <div style={{ position: 'relative', zIndex: 1, maxWidth: 1200, margin: '0 auto' }}>
-
-        {/* ── HEADER ── */}
-        <motion.div
-          initial={{ opacity: 0, y: 28 }}
-          animate={inView ? { opacity: 1, y: 0 } : {}}
-          transition={{ duration: 0.7 }}
-          style={{ marginBottom: 52 }}
-        >
-          <div style={{
-            display: 'inline-flex', alignItems: 'center', gap: 8,
-            padding: '5px 14px', borderRadius: 999,
-            background: 'var(--pj-tag-bg)',
-            border: '1px solid var(--pj-border)',
-            color: 'var(--pj-tag-color)',
-            fontFamily: "'DM Sans', sans-serif",
-            fontSize: '.76rem', fontWeight: 600,
-            letterSpacing: '.07em', textTransform: 'uppercase',
-            marginBottom: 18,
-          }}>
-            <span style={{
-              width: 6, height: 6, borderRadius: '50%',
-              background: '#ff6b00',
-              boxShadow: '0 0 6px #ff6b00',
-              animation: 'pj-pulse 1.8s ease-in-out infinite',
-            }} />
-            My Work
+        <div className={cn('flex flex-col px-3 pb-4', large ? 'lg:py-6 lg:pr-6' : '')}>
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className={cn(
+                'rounded-full border px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider',
+                statusStyle[project.status],
+              )}
+            >
+              {project.status === 'Live' && (
+                <span className="mr-1.5 inline-block size-1.5 animate-pulse rounded-full bg-current align-middle" />
+              )}
+              {project.status}
+            </span>
+            {project.client && (
+              <span className="rounded-full border border-border px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                Client work
+              </span>
+            )}
           </div>
 
-          <h2 style={{
-            fontFamily: "'Syne', sans-serif",
-            fontWeight: 800,
-            fontSize: 'clamp(2rem, 4vw, 3rem)',
-            lineHeight: 1.08,
-            color: 'var(--pj-heading)',
-            margin: '0 0 6px',
-            transition: 'color 0.3s ease',
-          }}>
-            Featured{' '}
-            <span style={{
-              background: 'linear-gradient(90deg,#ff6b00,#ff9f43)',
-              WebkitBackgroundClip: 'text',
-              WebkitTextFillColor: 'transparent',
-              backgroundClip: 'text',
-            }}>
-              Projects
-            </span>
-          </h2>
-          <div style={{ width: 56, height: 3, borderRadius: 99, background: 'linear-gradient(90deg,#ff6b00,#ff9f43)', marginTop: 14 }} />
-
-          <p style={{
-            fontFamily: "'DM Sans', sans-serif",
-            fontSize: 'clamp(.88rem, 1.4vw, 1rem)',
-            color: 'var(--pj-muted)',
-            lineHeight: 1.7,
-            maxWidth: 520,
-            marginTop: 18,
-            transition: 'color 0.3s',
-          }}>
-            A selection of real world projects spanning AI engineering, full-stack web development, data pipelines, and research.
-          </p>
-        </motion.div>
-
-        {/* ── FILTER BAR ── */}
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={inView ? { opacity: 1, y: 0 } : {}}
-          transition={{ duration: 0.6, delay: 0.15 }}
-          className="pj-filter-row"
-          style={{
-            display: 'flex', flexWrap: 'wrap', alignItems: 'center',
-            gap: 8, marginBottom: 40,
-          }}
-        >
-          {categories.map(cat => (
-            <button
-              key={cat.id}
-              className={`pj-filter-btn${activeCategory === cat.id ? ' active' : ''}`}
-              onClick={() => setActiveCategory(cat.id)}
-            >
-              {cat.label}
-              <span style={{
-                padding: '1px 7px', borderRadius: 999,
-                background: activeCategory === cat.id ? 'rgba(255,107,0,.2)' : 'rgba(128,128,128,.12)',
-                fontSize: '.68rem', fontWeight: 700,
-                color: activeCategory === cat.id ? '#ff9f43' : 'var(--pj-muted)',
-                transition: 'all .22s',
-              }}>
-                {cat.count}
-              </span>
-            </button>
-          ))}
-
-          {/* divider */}
-          <div style={{ flex: 1 }} />
-
-          {/* featured toggle */}
-          <button
-            className={`pj-toggle${showFeatured ? ' on' : ''}`}
-            onClick={() => setShowFeatured(f => !f)}
-          >
-            <svg width="13" height="13" viewBox="0 0 24 24" fill={showFeatured ? '#ff9f43' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
-            </svg>
-            Featured only
-          </button>
-        </motion.div>
-
-        {/* ── GRID ── */}
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={`${activeCategory}-${showFeatured}`}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
-              gap: 24,
-            }}
-          >
-            {filtered.length > 0 ? (
-              filtered.map((project, i) => (
-                <ProjectCard key={project.id} project={project} index={i} />
-              ))
-            ) : (
-              <div className="pj-empty">
-                <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                  <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-                </svg>
-                <span style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '.9rem' }}>
-                  No projects match this filter
-                </span>
-              </div>
+          <h3
+            className={cn(
+              'mt-4 font-display font-bold tracking-tight',
+              large ? 'text-2xl md:text-3xl' : 'text-xl',
             )}
-          </motion.div>
+          >
+            {project.title}
+          </h3>
+          <p className="mt-3 text-sm leading-relaxed text-muted-foreground md:text-[15px]">{project.description}</p>
+
+          {large && project.highlights.length > 0 && (
+            <ul className="mt-5 space-y-2">
+              {project.highlights.map((h) => (
+                <li key={h} className="flex gap-3 text-sm text-foreground/85">
+                  <span className="mt-2 size-1.5 shrink-0 rounded-full bg-primary" />
+                  {h}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <ul className="mt-5 flex flex-wrap gap-1.5">
+            {project.tech.map((t) => (
+              <li key={t} className="rounded-md bg-surface-2 px-2 py-1 font-mono text-[11px] text-muted-foreground">
+                {t}
+              </li>
+            ))}
+          </ul>
+
+          <div className="mt-auto pt-6">
+            <ProjectLinks project={project} />
+          </div>
+        </div>
+      </div>
+    </motion.article>
+  );
+}
+
+export function ProjectsSection({ images = {} }: { images?: Record<string, string> }) {
+  const [filter, setFilter] = useState<(typeof filters)[number]>('All');
+  const visible = useMemo(
+    () => (filter === 'All' ? projects : projects.filter((p) => p.category === filter)),
+    [filter],
+  );
+  const visibleOther = useMemo(
+    () => (filter === 'All' ? otherProjects : otherProjects.filter((p) => p.category === filter)),
+    [filter],
+  );
+
+  return (
+    <section id="projects" className="relative px-5 py-28 md:px-8 md:py-36">
+      <div aria-hidden className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-border-strong to-transparent" />
+      <div className="mx-auto max-w-6xl">
+        <div className="flex flex-col gap-8 md:flex-row md:items-end md:justify-between">
+          <SectionHeader
+            eyebrow="Selected work"
+            title="Projects I'm"
+            highlight="proud of."
+            lede="Client websites in production, and research that turns forecasting models into usable products."
+          />
+
+          <Reveal className="md:mb-16">
+            <div role="tablist" aria-label="Filter projects" className="inline-flex flex-wrap gap-1 rounded-full border border-border bg-surface p-1">
+              {filters.map((f) => (
+                <button
+                  key={f}
+                  role="tab"
+                  aria-selected={filter === f}
+                  onClick={() => setFilter(f)}
+                  className={cn(
+                    'relative rounded-full px-4 py-2 text-xs font-medium transition-colors duration-300',
+                    filter === f ? 'text-background' : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  {filter === f && (
+                    <motion.span
+                      layoutId="project-filter"
+                      className="absolute inset-0 -z-0 rounded-full bg-foreground"
+                      transition={{ type: 'spring', stiffness: 400, damping: 34 }}
+                    />
+                  )}
+                  <span className="relative">{f}</span>
+                </button>
+              ))}
+            </div>
+          </Reveal>
+        </div>
+
+        <motion.div layout className="grid gap-5 md:grid-cols-2">
+          <AnimatePresence mode="popLayout">
+            {visible.map((p, i) => (
+              <ProjectCard key={p.id} project={p} image={images[p.id]} large={filter === 'All' ? i === 0 : visible.length === 1} />
+            ))}
+          </AnimatePresence>
+        </motion.div>
+
+        {/* More projects */}
+        <AnimatePresence mode="wait">
+          {visibleOther.length > 0 && (
+            <motion.div
+              key={filter}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="mt-20"
+            >
+              <Reveal>
+                <h3 className="font-display text-2xl font-bold tracking-tight">More projects</h3>
+              </Reveal>
+              <ul className="mt-6 border-t border-border">
+                {visibleOther.map((p, i) => {
+                  const href = p.demo ?? p.repo;
+                  return (
+                    <Reveal as="li" key={p.id} delay={i * 0.06} className="border-b border-border">
+                      <a
+                        href={href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="group grid gap-2 py-6 transition-colors md:grid-cols-[1fr_1.4fr_auto] md:items-center md:gap-8"
+                      >
+                        <div>
+                          <p className="font-mono text-[11px] uppercase tracking-widest text-muted-foreground">{p.kicker}</p>
+                          <p className="mt-1 font-display text-lg font-bold tracking-tight transition-transform duration-500 group-hover:translate-x-2">
+                            {p.title}
+                          </p>
+                        </div>
+                        <p className="text-sm leading-relaxed text-muted-foreground">{p.description}</p>
+                        <span className="hidden size-11 place-items-center rounded-full border border-border transition-all duration-500 group-hover:rotate-45 group-hover:border-foreground group-hover:bg-foreground group-hover:text-background md:grid">
+                          <ArrowUpRight className="size-4" />
+                        </span>
+                      </a>
+                    </Reveal>
+                  );
+                })}
+              </ul>
+            </motion.div>
+          )}
         </AnimatePresence>
 
-        {/* ── FOOTER CTA ── */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={inView ? { opacity: 1, y: 0 } : {}}
-          transition={{ duration: 0.6, delay: 0.5 }}
-          style={{ textAlign: 'center', marginTop: 60 }}
-        >
-          <p style={{
-            fontFamily: "'DM Sans', sans-serif",
-            fontSize: '.9rem',
-            color: 'var(--pj-muted)',
-            marginBottom: 18,
-          }}>
-            Want to see more? All projects are on GitHub.
-          </p>
+        <Reveal className="mt-14 text-center">
           <a
-            href="https://github.com/Tharinduakash"
+            href={socials.github}
             target="_blank"
             rel="noopener noreferrer"
-            style={{
-              display: 'inline-flex', alignItems: 'center', gap: 10,
-              padding: '13px 32px', borderRadius: 999,
-              border: '1.5px solid rgba(255,107,0,.45)',
-              color: isDark ? '#ff9f43' : '#b84400',
-              fontFamily: "'DM Sans', sans-serif",
-              fontWeight: 600, fontSize: '.88rem',
-              textDecoration: 'none',
-              background: 'transparent',
-              transition: 'background .2s, transform .2s, box-shadow .2s',
-            }}
-            onMouseEnter={e => {
-              const el = e.currentTarget as HTMLAnchorElement;
-              el.style.background = 'rgba(255,107,0,.08)';
-              el.style.transform = 'translateY(-2px)';
-              el.style.boxShadow = '0 8px 28px rgba(255,107,0,.15)';
-            }}
-            onMouseLeave={e => {
-              const el = e.currentTarget as HTMLAnchorElement;
-              el.style.background = 'transparent';
-              el.style.transform = 'translateY(0)';
-              el.style.boxShadow = 'none';
-            }}
+            className="group inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/>
-            </svg>
-            View All on GitHub
+            <Github className="size-4" />
+            See everything on GitHub
+            <ArrowUpRight className="size-4 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
           </a>
-        </motion.div>
-
+        </Reveal>
       </div>
     </section>
   );

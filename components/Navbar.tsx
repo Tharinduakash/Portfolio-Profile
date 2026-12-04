@@ -1,271 +1,212 @@
 'use client';
 
-import Link from 'next/link';
-import { useScroll } from '@/hooks/use-scroll';
-import { useState, useEffect } from 'react';
-import { Menu, X, Sun, Moon, Download } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { AnimatePresence, motion, useScroll, useSpring } from 'framer-motion';
+import { useTheme } from 'next-themes';
+import { Download, Menu, Moon, Sun, X } from 'lucide-react';
+import { CV_URL, profile } from '@/data/portfolio';
+import { EASE } from '@/components/motion';
+import { cn } from '@/lib/utils';
 
 const navItems = [
-  { name: 'Home',         href: '#'             },
-  { name: 'About',        href: '#about'        },
-  { name: 'Skills',       href: '#skills'       },
-   { name: 'Projects',     href: '#projects'     },
-  { name: 'Contact',      href: '#contact'      },
+  { id: 'about', label: 'About' },
+  { id: 'skills', label: 'Skills' },
+  { id: 'projects', label: 'Projects' },
+  { id: 'experience', label: 'Experience' },
+  { id: 'contact', label: 'Contact' },
 ];
 
+function ThemeToggle() {
+  const { resolvedTheme, setTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const dark = !mounted || resolvedTheme === 'dark';
+
+  return (
+    <button
+      type="button"
+      onClick={() => setTheme(dark ? 'light' : 'dark')}
+      aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+      className="relative grid size-9 place-items-center overflow-hidden rounded-full border border-border text-muted-foreground transition-colors hover:border-border-strong hover:text-foreground"
+    >
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.span
+          key={dark ? 'moon' : 'sun'}
+          initial={{ y: 14, opacity: 0, rotate: -90 }}
+          animate={{ y: 0, opacity: 1, rotate: 0 }}
+          exit={{ y: -14, opacity: 0, rotate: 90 }}
+          transition={{ duration: 0.3, ease: EASE }}
+        >
+          {dark ? <Moon className="size-4" /> : <Sun className="size-4" />}
+        </motion.span>
+      </AnimatePresence>
+    </button>
+  );
+}
+
 export function Navbar() {
-  const [isOpen,  setIsOpen]  = useState(false);
-  const [dark,    setDark]    = useState(true);
-  const [active,  setActive]  = useState('home');
-  const scrolled = useScroll();
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState<string>('');
+  const [scrolled, setScrolled] = useState(false);
+  const { scrollYProgress } = useScroll();
+  const progress = useSpring(scrollYProgress, { stiffness: 120, damping: 24, mass: 0.3 });
 
   useEffect(() => {
-    // set BOTH classes so Hero CSS selectors work reliably
-    document.documentElement.classList.toggle('dark',  dark);
-    document.documentElement.classList.toggle('light', !dark);
-  }, [dark]);
+    const onScroll = () => setScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
-  const handleNav = (id: string) => { setActive(id); setIsOpen(false); };
+  // Highlight whichever section occupies the middle of the viewport.
+  useEffect(() => {
+    const sections = ['home', ...navItems.map((n) => n.id)]
+      .map((id) => document.getElementById(id))
+      .filter(Boolean) as HTMLElement[];
+    const obs = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((e) => e.isIntersecting && setActive(e.target.id === 'home' ? '' : e.target.id));
+      },
+      { rootMargin: '-45% 0px -50% 0px' },
+    );
+    sections.forEach((s) => obs.observe(s));
+    return () => obs.disconnect();
+  }, []);
+
+  useEffect(() => {
+    document.body.style.overflow = open ? 'hidden' : '';
+  }, [open]);
 
   return (
     <>
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@400;500&display=swap');
+      {/* Scroll progress */}
+      <motion.div
+        aria-hidden
+        className="fixed inset-x-0 top-0 z-[60] h-[2px] origin-left bg-gradient-to-r from-primary to-accent"
+        style={{ scaleX: progress }}
+      />
 
-        :root {
-          --nav-accent-1: #ff6b00;
-          --nav-accent-2: #ff9f43;
-          --nav-glow: rgba(255,107,0,.35);
-        }
-        .nav-gradient-text {
-          background: linear-gradient(90deg, var(--nav-accent-1), var(--nav-accent-2));
-          -webkit-background-clip: text;
-          -webkit-text-fill-color: transparent;
-          background-clip: text;
-          font-family: 'Syne', sans-serif;
-          font-weight: 800;
-          letter-spacing: -.5px;
-        }
-        .nav-pill {
-          position: relative;
-          display: flex; align-items: center; gap: 6px;
-          padding: 6px 12px;
-          border-radius: 999px;
-          font-family: 'DM Sans', sans-serif;
-          font-size: .8rem; font-weight: 500;
-          transition: color .2s, background .2s;
-          white-space: nowrap;
-          text-decoration: none;
-        }
-        .nav-pill.active, .nav-pill:hover {
-          color: var(--nav-accent-1) !important;
-          background: rgba(255,107,0,.1);
-        }
-        .nav-pill.active::after {
-          content: '';
-          position: absolute; bottom: 2px; left: 50%;
-          transform: translateX(-50%);
-          width: 4px; height: 4px; border-radius: 50%;
-          background: var(--nav-accent-1);
-        }
-        .cv-btn {
-          display: flex; align-items: center; gap: 6px;
-          padding: 8px 18px; border-radius: 999px;
-          font-family: 'DM Sans', sans-serif;
-          font-size: .8rem; font-weight: 600;
-          background: linear-gradient(135deg, var(--nav-accent-1), var(--nav-accent-2));
-          color: #fff;
-          box-shadow: 0 0 18px var(--nav-glow);
-          transition: transform .2s, box-shadow .2s;
-          border: none; cursor: pointer; text-decoration: none;
-        }
-        .cv-btn:hover { transform: translateY(-2px); box-shadow: 0 0 28px var(--nav-glow); }
-        .cv-btn:active { opacity: .9; }
-        .theme-toggle {
-          width: 36px; height: 36px; border-radius: 50%;
-          border: 1.5px solid rgba(255,107,0,.4);
-          background: transparent;
-          display: flex; align-items: center; justify-content: center;
-          cursor: pointer;
-          transition: background .2s, transform .2s;
-        }
-        .theme-toggle:hover { background: rgba(255,107,0,.12); transform: rotate(20deg); }
-        .mobile-drawer {
-          position: fixed; top: 0; right: 0;
-          width: min(300px, 85vw); height: 100vh;
-          z-index: 60; padding: 72px 24px 32px;
-          display: flex; flex-direction: column; gap: 6px;
-          transform: translateX(100%);
-          transition: transform .32s cubic-bezier(.4,0,.2,1);
-          overflow-y: auto;
-        }
-        .mobile-drawer.open { transform: translateX(0); }
-        .drawer-item {
-          display: flex; align-items: center; gap: 12px;
-          padding: 12px 16px; border-radius: 12px;
-          font-family: 'DM Sans', sans-serif;
-          font-size: .9rem; font-weight: 500;
-          transition: background .2s, color .2s;
-          text-decoration: none;
-        }
-        .overlay {
-          position: fixed; inset: 0; z-index: 50;
-          background: rgba(0,0,0,.5);
-          backdrop-filter: blur(2px);
-          opacity: 0; pointer-events: none;
-          transition: opacity .3s;
-        }
-        .overlay.show { opacity: 1; pointer-events: all; }
-        @keyframes slideDown {
-          from { opacity:0; transform:translateY(-10px); }
-          to   { opacity:1; transform:translateY(0); }
-        }
-        .nav-animate { animation: slideDown .4s ease both; }
-        @media (min-width: 900px) {
-          .desktop-nav { display: flex !important; }
-          .desktop-cv  { display: flex !important; }
-          .hamburger   { display: none !important; }
-        }
-      `}</style>
-
-      <nav
-        className="nav-animate"
-        style={{
-          position: 'fixed', top: 0, left: 0, right: 0, zIndex: 40,
-          transition: 'all .35s ease',
-          background: scrolled
-            ? dark ? 'rgba(10,10,14,.92)' : 'rgba(253,246,238,.95)'
-            : 'transparent',
-          backdropFilter: scrolled ? 'blur(18px) saturate(1.6)' : 'none',
-          borderBottom: scrolled
-            ? `1px solid ${dark ? 'rgba(255,107,0,.18)' : 'rgba(180,80,0,.15)'}`
-            : 'none',
-          boxShadow: scrolled ? '0 4px 32px rgba(0,0,0,.12)' : 'none',
-        }}
+      <motion.header
+        initial={{ y: -40, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        transition={{ duration: 0.8, ease: EASE, delay: 0.1 }}
+        className="fixed inset-x-0 top-0 z-50 flex justify-center px-4 pt-4"
       >
-        <div style={{
-          position: 'absolute', top: 0, left: 0, right: 0, height: 2,
-          background: 'linear-gradient(90deg, transparent, var(--nav-accent-1), var(--nav-accent-2), transparent)',
-          opacity: scrolled ? 1 : 0,
-          transition: 'opacity .35s',
-        }} />
-
-        <div style={{ maxWidth: 1280, margin: '0 auto', padding: '0 20px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', height: 64, gap: 16 }}>
-
-            <Link href="#" onClick={() => handleNav('home')} style={{ textDecoration: 'none', flexShrink: 0 }}>
-              <span className="nav-gradient-text" style={{ fontSize: '1.35rem' }}>AKASH</span>
-            </Link>
-
-            <div style={{ flex: 1, display: 'flex', justifyContent: 'center' }}>
-              <div className="desktop-nav" style={{ display: 'none', alignItems: 'center', gap: 2, overflowX: 'auto', scrollbarWidth: 'none' }}>
-                {navItems.map(({ name, href }) => {
-                  const id = href.replace('#', '');
-                  return (
-
-                    <a
-                    
-                      key={name}
-                      href={href}
-                      onClick={() => handleNav(id)}
-                      className={`nav-pill${active === id ? ' active' : ''}`}
-                      style={{
-                        color: dark ? 'rgba(255,255,255,.85)' : '#2a1200',
-                      }}
-                    >
-                      <span>{name}</span>
-                    </a>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
-              <button
-                className="theme-toggle"
-                onClick={() => setDark(d => !d)}
-                aria-label="Toggle theme"
-                style={{ color: dark ? '#ff9f43' : '#cc5500' }}
-              >
-                {dark ? <Sun size={16} /> : <Moon size={16} />}
-              </button>
-              <a
-              
-                href="/images/U.T.A Perera CV.pdf"
-                download
-                className="cv-btn desktop-cv"
-                style={{ display: 'none' }}
-              >
-                <Download size={14} />
-                Resume
-              </a>
-
-              <button
-                className="hamburger"
-                onClick={() => setIsOpen(o => !o)}
-                style={{
-                  background: 'transparent',
-                  border: '1.5px solid rgba(255,107,0,.4)',
-                  borderRadius: 8, padding: '6px 8px',
-                  cursor: 'pointer', color: 'var(--nav-accent-1)',
-                  display: 'flex', alignItems: 'center',
-                }}
-              >
-                {isOpen ? <X size={20} /> : <Menu size={20} />}
-              </button>
-            </div>
-          </div>
-        </div>
-      </nav>
-
-      <div className={`overlay${isOpen ? ' show' : ''}`} onClick={() => setIsOpen(false)} />
-
-      <div
-        className={`mobile-drawer${isOpen ? ' open' : ''}`}
-        style={{
-          background: dark
-            ? 'linear-gradient(160deg,#0d0d12 0%,#13100a 100%)'
-            : 'linear-gradient(160deg,#fff 0%,#fff7f0 100%)',
-          borderLeft: '1px solid rgba(255,107,0,.2)',
-          boxShadow: '-8px 0 40px rgba(0,0,0,.3)',
-        }}
-      >
-        <div style={{ marginBottom: 16, paddingBottom: 16, borderBottom: '1px solid rgba(255,107,0,.15)' }}>
-          <span className="nav-gradient-text" style={{ fontSize: '1.2rem' }}>Navigation</span>
-        </div>
-
-        {navItems.map(({ name, href }) => {
-          const id = href.replace('#', '');
-          const isActive = active === id;
-          return (
-            <a
-              key={name}
-              href={href}
-              onClick={() => handleNav(id)}
-              className="drawer-item"
-              style={{
-                color: isActive ? 'var(--nav-accent-1)' : dark ? 'rgba(255,255,255,.75)' : '#2a1200',
-                background: isActive ? 'rgba(255,107,0,.1)' : 'transparent',
-              }}
-            >
-              <span style={{
-                width: 34, height: 34, borderRadius: 10,
-                background: isActive ? 'rgba(255,107,0,.18)' : dark ? 'rgba(255,255,255,.06)' : 'rgba(0,0,0,.05)',
-                display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-                border: isActive ? '1px solid rgba(255,107,0,.35)' : '1px solid transparent',
-              }} />
-              {name}
-            </a>
-          );
-        })}
-
-        <div style={{ marginTop: 'auto', paddingTop: 24 }}>
-          <a href="/images/U.T.A Perera CV.pdf" download className="cv-btn" style={{ width: '100%', justifyContent: 'center' }}>
-            <Download size={15} />
-            Download CV
+        <nav
+          className={cn(
+            'flex w-full max-w-5xl items-center justify-between gap-4 rounded-full border px-3 py-2 transition-all duration-500',
+            scrolled
+              ? 'border-border bg-background/70 shadow-[0_8px_32px_-12px_rgba(0,0,0,0.35)] backdrop-blur-xl backdrop-saturate-150'
+              : 'border-transparent bg-transparent',
+          )}
+        >
+          <a href="#home" className="group flex items-center gap-2.5 pl-1" aria-label="Back to top">
+            <span className="grid size-9 place-items-center rounded-full bg-foreground font-display text-sm font-bold text-background transition-transform duration-500 group-hover:rotate-[360deg]">
+              {profile.initials}
+            </span>
+            <span className="hidden font-display text-sm font-bold tracking-tight sm:block">
+              {profile.name}
+            </span>
           </a>
-        </div>
-      </div>
+
+          <ul className="hidden items-center gap-1 md:flex">
+            {navItems.map((item) => (
+              <li key={item.id}>
+                <a
+                  href={`#${item.id}`}
+                  className={cn(
+                    'relative rounded-full px-4 py-2 text-sm transition-colors duration-300',
+                    active === item.id ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  {active === item.id && (
+                    <motion.span
+                      layoutId="nav-pill"
+                      className="absolute inset-0 -z-10 rounded-full bg-surface-2 ring-1 ring-border"
+                      transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                    />
+                  )}
+                  {item.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            <a
+              href={CV_URL}
+              download
+              className="hidden items-center gap-2 rounded-full bg-foreground px-4 py-2 text-sm font-medium text-background transition-transform duration-300 hover:-translate-y-0.5 sm:inline-flex"
+            >
+              <Download className="size-4" />
+              Resume
+            </a>
+            <button
+              type="button"
+              onClick={() => setOpen((o) => !o)}
+              aria-label={open ? 'Close menu' : 'Open menu'}
+              aria-expanded={open}
+              className="grid size-9 place-items-center rounded-full border border-border md:hidden"
+            >
+              {open ? <X className="size-4" /> : <Menu className="size-4" />}
+            </button>
+          </div>
+        </nav>
+      </motion.header>
+
+      {/* Mobile menu */}
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            className="fixed inset-0 z-40 bg-background/95 backdrop-blur-xl md:hidden"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.3 }}
+          >
+            <motion.ul
+              className="flex h-full flex-col justify-center gap-2 px-8"
+              initial="hidden"
+              animate="show"
+              exit="hidden"
+              variants={{ show: { transition: { staggerChildren: 0.06, delayChildren: 0.1 } } }}
+            >
+              {navItems.map((item, i) => (
+                <motion.li
+                  key={item.id}
+                  variants={{
+                    hidden: { opacity: 0, y: 24 },
+                    show: { opacity: 1, y: 0, transition: { duration: 0.5, ease: EASE } },
+                  }}
+                >
+                  <a
+                    href={`#${item.id}`}
+                    onClick={() => setOpen(false)}
+                    className="flex items-baseline gap-4 py-3 font-display text-4xl font-bold tracking-tight"
+                  >
+                    <span className="font-mono text-xs text-primary">0{i + 1}</span>
+                    {item.label}
+                  </a>
+                </motion.li>
+              ))}
+              <motion.li
+                variants={{ hidden: { opacity: 0 }, show: { opacity: 1 } }}
+                className="mt-8"
+              >
+                <a
+                  href={CV_URL}
+                  download
+                  className="inline-flex items-center gap-2 rounded-full bg-foreground px-6 py-3 text-sm font-medium text-background"
+                >
+                  <Download className="size-4" />
+                  Download Resume
+                </a>
+              </motion.li>
+            </motion.ul>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </>
   );
 }
