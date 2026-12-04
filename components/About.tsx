@@ -47,7 +47,7 @@ export function About() {
                 </p>
                 <p>
                   Alongside my degree I build production websites for hospitality and travel businesses, and research
-                  forecasting systems — including a medical drug-sales prediction study published by IEEE and my
+                  forecasting systems — including a group research paper on medical drug-sales prediction, published by IEEE, and my
                   final-year hybrid AI framework for stock market prediction.
                 </p>
               </div>

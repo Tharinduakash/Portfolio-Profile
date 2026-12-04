@@ -10,7 +10,7 @@ import {
   useSpring,
   useTransform,
 } from 'framer-motion';
-import { ArrowDown, ArrowUpRight, Download, Github, Linkedin, Mail, MapPin, Sparkles } from 'lucide-react';
+import { ArrowDown, ArrowUpRight, Download, Github, Linkedin, Mail, MapPin } from 'lucide-react';
 import { CV_URL, profile, socials } from '@/data/portfolio';
 import { EASE } from '@/components/motion';
 
@@ -201,26 +201,7 @@ export function Hero() {
               <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-background/70 to-transparent" />
             </div>
 
-            {/* floating badges */}
-            <motion.div
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0, y: [0, -8, 0] }}
-              transition={{
-                opacity: { delay: 1, duration: 0.6 },
-                x: { delay: 1, duration: 0.6, ease: EASE },
-                y: { duration: 5, repeat: Infinity, ease: 'easeInOut', delay: 1.6 },
-              }}
-              className="absolute -left-4 top-10 flex items-center gap-2.5 rounded-2xl border border-border bg-surface/85 px-3.5 py-2.5 shadow-xl backdrop-blur-md sm:-left-10"
-            >
-              <span className="grid size-8 place-items-center rounded-xl bg-primary/15 text-primary">
-                <Sparkles className="size-4" />
-              </span>
-              <span className="text-xs leading-tight">
-                <span className="block font-semibold">IEEE Published</span>
-                <span className="text-muted-foreground">SCSE 2025</span>
-              </span>
-            </motion.div>
-
+            {/* floating badge */}
             <motion.div
               initial={{ opacity: 0, x: 20 }}
               animate={{ opacity: 1, x: 0, y: [0, 8, 0] }}

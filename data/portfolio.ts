@@ -32,7 +32,7 @@ export const stats = [
   { value: 6, suffix: '', label: 'Months industry experience' },
   { value: 10, suffix: '+', label: 'Projects shipped' },
   { value: 3, suffix: '', label: 'Live client websites' },
-  { value: 1, suffix: '', label: 'IEEE research publication' },
+  { value: 1, suffix: '', label: 'IEEE-published research paper' },
 ];
 
 /* ─── Projects ──────────────────────────────────────────────────────────── */
@@ -161,9 +161,9 @@ export const otherProjects: Project[] = [
   {
     id: 'drug-sales',
     title: 'Medical Drug Sales Prediction',
-    kicker: 'IEEE · SCSE 2025',
+    kicker: 'Group research · IEEE',
     description:
-      'Drug-sales forecasting for regions of Sri Lanka using ARIMA and SARIMAX on real-world data, deployed as a public website. Accepted at the International Research Conference (SCSE) 2025 and published by IEEE.',
+      'Group research project forecasting drug sales for regions of Sri Lanka with ARIMA and SARIMAX on real-world data, deployed as a public website. Presented at the International Research Conference (SCSE) 2025 and published by IEEE.',
     highlights: [],
     tech: ['Python', 'ARIMA', 'SARIMAX', 'Flask'],
     category: 'AI & Research',
@@ -228,9 +228,9 @@ export const experience = [
     period: '2025 — 2026',
     type: 'Research',
     summary:
-      'Research in predictive analytics and time-series forecasting, from published work to the final-year thesis.',
+      'Research in predictive analytics and time-series forecasting, from a published group paper to the final-year thesis.',
     points: [
-      'Medical Drug Sales Prediction — accepted at SCSE 2025 and published by IEEE',
+      'Medical Drug Sales Prediction (group research) — presented at SCSE 2025 and published by IEEE',
       'Hybrid AI framework combining ARIMA/SARIMAX with LLM sentiment analysis',
       'Built public web apps to present model predictions',
     ],
